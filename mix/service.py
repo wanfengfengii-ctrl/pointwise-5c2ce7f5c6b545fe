@@ -8,10 +8,11 @@ from background.schedule import install_schedule_schema
 from background.sources import install_source_schema, seed_missing_sources
 from mix.output import install_output_schema
 from mix.progression import advance
+from mix.question import request_question_gain
 from mix.receipts import install_ingress_schema, lookup_receipt, route_speech_action
 from program.bootstrap import install_example_schema, load_example_manifest, seed_missing_examples
 from program.revisions import install_revision_schema, publish
-from program.sessions import install_session_schema, open_show
+from program.sessions import get_open_session, install_session_schema, open_show
 from relay import ApiError, Unavailable, connect, make_json_handler, post_json, write_transaction
 from review.books import install_book_schema
 from review.readback import read_seal
@@ -49,6 +50,10 @@ class SpeechClient:
         except Unavailable:
             return BeatSpeech(show_id, desk, beat, 'pending', None, None)
 
+    def observe_beat(self, show_id, desk, beat, submitted_ids):
+        body = {'show_id': show_id, 'desk': desk, 'beat': beat, 'submitted_ids': submitted_ids}
+        return BeatSpeech(**self._call('/internal/observe', body))
+
 
 def make_service_handler(db_path, speech):
     def dispatch(route, body):
@@ -60,12 +65,18 @@ def make_service_handler(db_path, speech):
                 with write_transaction(connection):
                     return publish(connection, body).public()
             if route == '/open':
-                session = open_show(connection, body.get('revision_id'), request_id, speech.register_show)
+                session = open_show(connection, body.get('revision_id'), request_id, speech.register_show,
+                                    question_beat=body.get('question_beat'),
+                                    question_beat_provided='question_beat' in body)
                 return {'status': 'pending'} if session is None else session.public()
             if route == '/examples/seed':
                 return seed_missing_examples(connection, load_example_manifest(), speech.register_show,
                                              body.get('example_ids'))
             if route == '/gain':
+                session = get_open_session(connection, show_id)
+                if session.question_beat == beat:
+                    return request_question_gain(connection, session, request_id, beat,
+                                                 body.get('preset'), speech)
                 return asdict(set_gain(connection, show_id, request_id, beat, body.get('preset')))
             if route == '/speech/actions':
                 return route_speech_action(connection, body, speech)

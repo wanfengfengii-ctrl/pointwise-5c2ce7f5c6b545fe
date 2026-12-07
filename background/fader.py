@@ -33,5 +33,9 @@ def set_gain(connection, show_id, request_id, beat, preset):
         else:
             if get_background_beat(connection, show_id, beat) is not None:
                 raise ApiError(409, 'beat_already_played')
-            append_preset(connection, show_id, request_id, beat, preset)
+            apply_gain_change(connection, show_id, request_id, beat, preset)
     return GainReceipt(show_id, request_id, beat, preset)
+
+
+def apply_gain_change(connection, show_id, request_id, beat, preset):
+    append_preset(connection, show_id, request_id, beat, preset)

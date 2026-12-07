@@ -7,6 +7,7 @@ from relay import ApiError, connect, identifier, make_json_handler, write_transa
 from speech.delivery import accept_delivery, read_beat_deliveries
 from speech.desks import install_desk_schema, load_desk, register_desks
 from speech.endings import end_speech, install_ending_schema
+from speech.observe import observe_beat
 from speech.receipts import install_speech_receipt_schema, read_speech_receipt
 
 
@@ -41,6 +42,14 @@ def make_speech_handler(db_path):
                         raise ApiError(400, 'invalid_submitted_ids')
                     submitted = [identifier(value, 'request_id') for value in ids]
                     return asdict(read_beat_deliveries(connection, desk, beat, submitted))
+                if route == '/internal/observe':
+                    desk = load_desk(connection, body.get('show_id'), body.get('desk'))
+                    beat = desk.beats.require(body.get('beat'))
+                    ids = body.get('submitted_ids')
+                    if not isinstance(ids, list):
+                        raise ApiError(400, 'invalid_submitted_ids')
+                    submitted = [identifier(value, 'request_id') for value in ids]
+                    return asdict(observe_beat(connection, desk, beat, submitted))
                 raise ApiError(404, 'unknown_route')
     return make_json_handler(dispatch)
 

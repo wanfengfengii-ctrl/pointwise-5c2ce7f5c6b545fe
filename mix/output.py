@@ -35,6 +35,13 @@ def install_output_schema(connection):
             beat INTEGER NOT NULL,
             PRIMARY KEY (show_id, request_id)
         );
+        CREATE TABLE IF NOT EXISTS held_gain_requests (
+            show_id INTEGER NOT NULL REFERENCES shows(show_id),
+            request_id TEXT NOT NULL,
+            beat INTEGER NOT NULL,
+            preset INTEGER NOT NULL,
+            PRIMARY KEY (show_id, request_id)
+        );
     ''')
 
 
